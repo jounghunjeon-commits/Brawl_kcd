@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title data-i18n>브롤스타즈 월간 커뮤니티 리포트</title>
+  
+  <script>
+    // 에러 발생 시 무한 로딩을 방지하고 화면에 원인을 출력하는 방어 코드
+    window.onerror = function(message, source, lineno, colno, error) {
+      const msgText = document.getElementById('loading-msg-text');
+      const overlay = document.getElementById('loading-overlay');
+      if (msgText && overlay) {
+        msgText.innerHTML = `
+          <div style="background:#fee2e2; border:1px solid #ef4444; padding:24px; border-radius:12px; color:#991b1b; max-width:450px; text-align:left; margin-top:20px;">
+            <h3 style="margin:0 0 12px 0; color:#b91c1c; font-size:18px;">⚠️ 스크립트 오류 발생</h3>
+            <p style="margin:0 0 12px 0; font-size:14px; font-weight:600;">에러: ${message}</p>
+            <p style="margin:0 0 12px 0; font-size:12px;">위치: ${lineno}번째 줄</p>
+            <button onclick="document.getElementById('loading-overlay').classList.add('hide');" style="padding:10px 20px; background:#ef4444; color:#fff; border:none; border-radius:8px; cursor:pointer;">오류 무시하고 강제로 닫기</button>
+          </div>`;
+      }
+    };
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  
+  <style>
+    :root {
+      --bg: #0f172a; --cr-blue: #3b82f6; --cr-navy: #1e3a8a; --cr-gold: #fbbf24;
+      --cr-red: #ef4444; --cr-cyan: #06b6d4; --cr-purple: #8b5cf6; --cr-pink: #e1306c;
+      --cr-black: #000000; --shadow: 0 20px 50px rgba(0,0,0,0.05);
+      --radius-3xl: 40px; --radius-2xl: 24px; --radius-xl: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; width: 100%; overflow-x: hidden; }
+    body {
+      margin: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      width: 100%; overflow-x: hidden; background: var(--bg); color: #0f172a; -webkit-font-smoothing: antialiased;
+    }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    .title-font { font-family: 'Pretendard', sans-serif; letter-spacing: -0.02em; font-weight: 900; }
+    .num-font { font-family: 'Montserrat', 'Pretendard', sans-serif; }
+    .hidden { display: none !important; }
+
+    #loading-overlay {
+      position: fixed; inset: 0; z-index: 99999; background: rgba(255, 255, 255, 0.95);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      backdrop-filter: blur(8px); transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #loading-overlay.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loading-logo { width: clamp(120px, 20vw, 200px); animation: spinLogo 3s linear infinite; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.15)); }
+    .loading-text { margin-top: 32px; font-size: 16px; font-weight: 900; color: #0f172a; letter-spacing: 0.1em; text-transform: uppercase; animation: blink 1.5s infinite; }
+
+    #top-nav {
+      position: fixed; top: 0; left: 0; width: 100%; z-index: 220; 
+      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .top-nav-inner {
+      max-width: 1500px; height: 70px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 900; cursor: pointer; color: #fff; }
+    .brand img { height: 28px; }
+    
+    .month-selector { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; font-size: 14px; font-weight: 900; padding: 8px 18px; border-radius: 999px; outline: none; cursor: pointer; transition: all 0.2s ease; }
+    .month-selector:hover { background: rgba(59, 130, 246, 0.25); }
+    .month-selector option { background: #0f172a; color: #fff; }
+    .nav-links { display: flex; gap: 24px; align-items: center; font-size: 14px; font-weight: 800; color: #cbd5e1; }
+    .nav-links a:hover { color: var(--cr-gold); }
+
+    .pdf-btn { background: var(--cr-blue); color: white; border: none; padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: 'Pretendard', sans-serif; transition: background 0.2s, transform 0.2s; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3); }
+    .pdf-btn:hover { background: var(--cr-navy); transform: translateY(-2px); }
+    .pdf-btn svg { width: 16px; height: 16px; }
+
+    #quick-nav { position:fixed; right:24px; top:50%; transform:translateY(-50%); z-index:220; display:flex; flex-direction:column; gap:16px; opacity:0; transition:opacity .4s ease; }
+    #quick-nav.show { opacity:1; }
+    .quick-link { position:relative; display:flex; justify-content:flex-end; align-items:center; }
+    .quick-link .label { position:absolute; right:24px; padding:6px 12px; border-radius:999px; background:rgba(15,23,42,.92); color:white; font-size:12px; font-weight:800; backdrop-filter:blur(8px); opacity:0; pointer-events:none; transform:translateX(8px); transition:.2s ease; }
+    .quick-link:hover .label { opacity:1; transform:translateX(0); }
+    .nav-dot { width:10px; height:10px; border-radius:50%; background:rgba(15,23,42,0.3); border: 2px solid #cbd5e1; transition:all .25s ease; }
+    .nav-dot.active { background:var(--cr-gold); border-color:var(--cr-gold); transform:scale(1.6); box-shadow:0 0 12px rgba(251,191,36,0.5); }
+
+    #hero { position: relative; width: 100%; height: 100vh; min-height: 800px; overflow: hidden; background-color: #0f172a; }
+    .hero-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.9; }
+    #hero::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to bottom, rgba(15,23,42,0.1) 0%, rgba(15,23,42,0.5) 70%, rgba(248,250,252,1) 100%); }
+    
+    .hero-assets { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+    .char-king { position: absolute; top: auto; animation: floatSlow 6s ease-in-out infinite; filter: drop-shadow(0 30px 40px rgba(0,0,0,0.6)); }
+    .char-sub1 { position: absolute; animation: floatSlow 5s ease-in-out infinite 1s; filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5)); }
+    .char-sub2 { position: absolute; animation: floatSlow 7s ease-in-out infinite 0.5s; filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5)); opacity: 0.8; }
+
+    .game-logo-top-right { position: absolute; top: 100px; right: 40px; width: clamp(120px, 15vw, 220px); z-index: 110; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5)); animation: floatSlow 6s ease-in-out infinite reverse; }
+    
+    .hero-copy { position: absolute; left: 6vw; bottom: 12vh; z-index: 110; }
+    .hero-kicker { display: inline-block; padding: 8px 16px; border-radius: 999px; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; font-size: 13px; font-weight: 900; backdrop-filter: blur(8px); margin-bottom: 16px; }
+    .hero-title { margin: 0 0 16px; font-size: clamp(42px, 6vw, 84px); line-height: 1.1; color: #fff; text-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .hero-desc { font-size: 16px; color: #cbd5e1; font-weight: 600; line-height: 1.6; max-width: 600px; margin: 0; }
+
+    .hero-pills { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; padding-bottom: 12px; }
+    .hero-pill { padding: 10px 16px; border-radius: 999px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; font-weight: 900; color: #fff; box-shadow: 0 10px 24px rgba(0,0,0,0.2); flex: 0 0 auto; white-space: nowrap; backdrop-filter: blur(10px); }
+
+    .scroll-down { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 120; color: rgba(255,255,255,0.6); font-size: 12px; font-weight: 900; letter-spacing: 0.2em; animation: bounceY 2s infinite; }
+
+    .report-wrapper { background-color: #f8fafc; position: relative; z-index: 50; width: 100%; padding-bottom: 80px; }
+    .stack { max-width: 1500px; margin: 0 auto; padding: 60px 24px 80px; display: flex; flex-direction: column; gap: 60px; }
+    .section-shell { background: #ffffff; border: 1px solid #e2e8f0; border-radius: var(--radius-3xl); padding: 48px; box-shadow: var(--shadow); position: relative; scroll-margin-top: 100px; }
+    
+    .section-header { margin-bottom: 40px; display: flex; align-items: flex-end; justify-content: space-between; border-left: 6px solid var(--cr-blue); padding-left: 20px; }
+    .section-header.cyan { border-color: var(--cr-cyan); }
+    .section-header.gold { border-color: var(--cr-gold); }
+    .section-header.red { border-color: var(--cr-red); }
+    .section-header.purple { border-color: var(--cr-purple); }
+    .section-header.pink { border-color: var(--cr-pink); }
+    .section-header.black { border-color: var(--cr-black); }
+    
+    .section-label { color: var(--cr-blue); font-size: 14px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;}
+    .section-header.cyan .section-label { color: var(--cr-cyan); }
+    .section-header.gold .section-label { color: var(--cr-gold); }
+    .section-header.red .section-label { color: var(--cr-red); }
+    .section-header.purple .section-label { color: var(--cr-purple); }
+    .section-header.pink .section-label { color: var(--cr-pink); }
+    .section-header.black .section-label { color: var(--cr-black); }
+    .section-title { font-size: clamp(32px, 4vw, 48px); margin: 0; color: #0f172a; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    
+    .glass-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: var(--radius-2xl); padding: 32px 24px; box-shadow: 0 10px 20px rgba(15,23,42,0.03); transition: transform 0.3s, box-shadow 0.3s; }
+    .glass-card:hover { transform: translateY(-6px); box-shadow: 0 15px 30px rgba(15,23,42,0.06); }
+    
+    .metric-mini { font-size: 15px; font-weight: 800; color: #64748b; margin-bottom: 12px; display: block; }
+    .metric-big { font-size: clamp(32px, 4vw, 46px); font-weight: 900; color: #0f172a; line-height: 1; margin-bottom: 8px;}
+    .metric-sub { font-size: 13px; font-weight: 700; color: #64748b; padding: 4px 10px; background: #f1f5f9; border-radius: 8px; border: 1px solid #e2e8f0; display: inline-block; }
+    
+    .kpi-diff { font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; margin-top: 8px;}
+    .diff-up { color: #16a34a; background: #dcfce7; border: 1px solid #bbf7d0; }
+    .diff-down { color: #ef4444; background: #fee2e2; border: 1px solid #fecaca; }
+    .diff-none { color: #64748b; background: #f1f5f9; border: 1px solid #e2e8f0; }
+    
+    .chart-box { height: 300px; width: 100%; margin-top: 20px; position: relative; }
+
+    .type-badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 900; display: inline-block; }
+    .type-badge.vod { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .type-badge.shorts { background: #fef2f2; color: #ef4444; border: 1px solid #fecaca; }
+    .creator-badge { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; display: inline-block; background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+
+    .top-3-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .top-video-card { border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+    .top-video-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16/9; background: #0f172a; display: flex; justify-content: center; align-items: center; overflow: hidden; border-bottom: 1px solid #cbd5e1;}
+    .top-video-thumb-img { width: 100%; height: 100%; object-fit: contain; }
+    .top-video-rank-badge { position: absolute; top: 0; left: 0; background: #0f172a; color: #fff; font-size: 24px; font-weight: 900; padding: 6px 16px; z-index: 10; border-bottom-right-radius: 8px;}
+    
+    .top-video-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; }
+    .top-video-table th, .top-video-table td { border: 1px solid #cbd5e1; padding: 10px 4px; }
+    .tv-head { background: var(--cr-navy); color: #fff; font-weight: 800; width: 60px; text-align: center; vertical-align: middle;}
+    .tv-title { text-align: left; padding: 12px 14px !important; font-weight: 800; color: #0f172a; line-height: 1.5; font-size: 14px; }
+    .tv-subhead { background: #f8fafc; color: #475569; font-weight: 800; font-size: 12px; text-align: center;}
+    .tv-data-val { font-weight: 900; color: #0f172a; font-family: 'Montserrat', sans-serif; font-size: 15px; text-align: center;}
+    .tv-link-td { text-align: center; }
+    .tv-link { color: #2563eb; text-decoration: underline; font-weight: 700; font-size: 13px; word-break: break-all;}
+    .tv-link:hover { color: #1d4ed8; }
+
+    .table-shell { position:relative; z-index:30; border-radius:var(--radius-2xl); overflow:hidden; border:1px solid #e2e8f0; background:#ffffff; box-shadow:0 10px 30px rgba(15,23,42,0.05); width: 100%; }
+    .table-scroll { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; display: block; }
+    .table-scroll table { width:100%; border-collapse:collapse; min-width: 640px; }
+    th, td { padding:16px 14px; border-bottom:1px solid #e2e8f0; vertical-align:middle; text-align:left; font-size:14px; white-space: nowrap; color:#334155;}
+    th { position:sticky; top:0; z-index:2; background:#f8fafc; color:#64748b; font-size:13px; font-weight:900; text-transform:uppercase; letter-spacing:.06em; }
+    .table-actions { display:flex; justify-content:center; margin:14px 0 28px; width: 100%; }
+    .more-btn { display:inline-flex; align-items:center; justify-content:center; padding:10px 20px; border-radius:999px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 10px rgba(15,23,42,0.05); transition: transform 0.2s, background 0.2s;}
+    .more-btn:hover { transform:translateY(-2px); background: #f8fafc; }
+
+    .video-title { font-weight:900; line-height:1.5; color:#0f172a; white-space:normal; min-width: 240px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .video-url { margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .url-text { display:inline-block; max-width:240px; padding:8px 10px; border-radius:12px; background:#f1f5f9; border:1px solid #e2e8f0; color:#64748b; font-size:12px; font-family:ui-monospace, monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .url-btn { display:inline-flex; align-items:center; justify-content:center; padding:8px 10px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-size:12px; font-weight:900; cursor:pointer; transition: background 0.2s;}
+    .url-btn:hover { background: #f8fafc; }
+    .open-btn { background:#3b82f6; color:#ffffff !important; border-color:transparent; }
+    .open-btn:hover { background:#2563eb; }
+    
+    .creator-diff-span { font-size: 12px; font-weight: 700; margin-left: 6px; }
+    .c-diff-up { color: #ef4444; }
+    .c-diff-down { color: #3b82f6; }
+    .c-diff-none { color: #94a3b8; }
+
+    .issue-grid { display: grid; gap: 20px; }
+    .issue-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: var(--radius-2xl); padding: 28px 32px; position: relative; overflow: hidden; box-shadow: 0 10px 20px rgba(15,23,42,0.03); }
+    .issue-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--cr-gold); }
+    .issue-topic { font-size: 22px; font-weight: 900; color: #0f172a; margin: 0 0 12px; }
+    .issue-keyword { display: inline-block; background: #fee2e2; color: #ef4444; font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #fecaca; }
+    .issue-summary { font-size: 16px; color: #334155; line-height: 1.7; font-weight: 500; margin: 0; }
+
+    .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1); }
+    .reveal.visible { opacity: 1; transform: none; }
+    
+    @keyframes spinLogo { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @keyframes floatSlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+    @keyframes pulseLogo { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.03); } }
+    @keyframes blink { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+    @keyframes bounceY { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-10px); } }
+
+    /* PDF EXPORT OPTIMIZED STYLES */
+    .pdf-export-mode .hide-on-pdf { display: none !important; }
+    .pdf-export-mode .section-shell { padding: 40px 60px !important; border: none !important; box-shadow: none !important; background: #f8fafc !important; }
+    .pdf-export-mode #hero { background-color: #0f172a !important; }
+    
+    .pdf-export-mode #cafe-section .grid-4,
+    .pdf-export-mode #instagram-section .grid-4,
+    .pdf-export-mode #tiktok-section .grid-4 {
+      grid-template-columns: repeat(2, 1fr) !important;
+      grid-auto-rows: 1fr; gap: 30px; height: 60vh; margin-top: 40px;
+    }
+    .pdf-export-mode #cafe-section .glass-card,
+    .pdf-export-mode #instagram-section .glass-card,
+    .pdf-export-mode #tiktok-section .glass-card {
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+    }
+    .pdf-export-mode #cafe-section .metric-big,
+    .pdf-export-mode #instagram-section .metric-big,
+    .pdf-export-mode #tiktok-section .metric-big {
+      font-size: 4rem !important; margin: 20px 0 !important;
+    }
+    .pdf-export-mode #cafe-section .metric-mini,
+    .pdf-export-mode #instagram-section .metric-mini,
+    .pdf-export-mode #tiktok-section .metric-mini {
+      font-size: 1.5rem !important;
+    }
+    .pdf-export-mode #cafe-section .metric-sub,
+    .pdf-export-mode #cafe-section .kpi-diff,
+    .pdf-export-mode #instagram-section .metric-sub,
+    .pdf-export-mode #tiktok-section .metric-sub {
+      font-size: 1.1rem !important; padding: 8px 16px !important;
+    }
+    .pdf-export-mode .table-shell table th, 
+    .pdf-export-mode .table-shell table td { padding: 10px 14px !important; font-size: 13px !important; }
+    .pdf-export-mode .table-shell { margin-bottom: 0 !important; }
+    .pdf-export-mode .video-title { -webkit-line-clamp: 2 !important; }
+    .pdf-export-mode .url-btn { display: none !important; }
+
+    @media (max-width: 1200px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-3 { grid-template-columns: 1fr; } .top-3-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 900px) {
+      .nav-links, #quick-nav { display: none; } .section-shell { padding: 32px 20px; } .game-logo-top-right { top: 90px; right: 24px; width: 100px; }
+      .hero-copy { left: 24px; right: 24px; bottom: 40px; } .grid-2 { grid-template-columns: 1fr; } .section-header { flex-direction: column; align-items: flex-start; }
+      .top-3-grid { grid-template-columns: 1fr; } 
+    }
+    @media (max-width: 760px) {
+      .grid-4, .grid-3, .grid-2 { display: flex !important; flex-direction: column; width: 100%; } .stack { padding:40px 14px 30px; gap: 20px; }
+      .top-nav-inner { padding:0 14px; } .glass-card { padding:16px; } .chart-box { height: 240px; } .hero-copy { left:14px; right:14px; bottom: 40px; width:calc(100% - 28px); }
+      .hero-title { font-size:clamp(32px,10vw,60px); line-height:1; } .section-heading { flex-direction: column; align-items: flex-start; gap: 8px; } th, td { padding: 10px 8px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading-overlay">
+    <div style="text-align: center; z-index: 10;">
+      <img src="https://i.imgur.com/HfiMq7L.png" alt="Loading" class="loading-logo" crossorigin="anonymous">
+      <div class="loading-text" id="loading-msg-text" data-i18n>데이터 동기화 중...</div>
+    </div>
+  </div>
+
+  <header id="top-nav" class="hide-on-pdf">
+    <div class="top-nav-inner">
+      <div class="brand" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+        <img src="https://i.imgur.com/SXZgFEc.png" alt="logo" crossorigin="anonymous">
+        <span style="font-family: 'Montserrat', 'Pretendard', sans-serif; font-weight: 900; letter-spacing: 1px;">MONTHLY REPORT</span>
+      </div>
+      <div class="nav-links">
+        <select id="month-selector" class="month-selector">
+          <option value="" data-i18n>데이터 확인 중...</option>
+        </select>
+        <!-- SECTION_NAV_SENSOR -->
+        <a href="#sensor-section" class="nav-item-sensor" data-i18n>데이터 요약</a>
+        <!-- /SECTION_NAV_SENSOR -->
+        <!-- SECTION_NAV_CAFE -->
+        <a href="#cafe-section" class="nav-item-cafe" data-i18n>커뮤니티</a>
+        <!-- /SECTION_NAV_CAFE -->
+        <!-- SECTION_NAV_YOUTUBE -->
+        <a href="#youtube-section" class="nav-item-youtube" data-i18n>유튜브</a>
+        <!-- /SECTION_NAV_YOUTUBE -->
+        <!-- SECTION_NAV_CREATOR -->
+        <a href="#creator-section-1" class="nav-item-creator" data-i18n>크리에이터</a>
+        <!-- /SECTION_NAV_CREATOR -->
+        
+        
+        <!-- SECTION_NAV_ISSUES -->
+        <a href="#issues-section" class="nav-item-issues" data-i18n>KEY ISSUES</a>
+        <!-- /SECTION_NAV_ISSUES -->
+        
+        <div style="display: flex; gap: 8px; margin-left: 12px;">
+          <button class="pdf-btn" id="langToggleBtn" onclick="toggleLanguage()" style="background: var(--cr-purple); padding: 8px 12px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span id="langBtnText" style="margin-left:2px;">EN</span>
+          </button>
+          <button class="pdf-btn html-btn" onclick="exportHTML()" style="background: var(--cr-cyan);">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span data-i18n>HTML 내보내기</span>
+          </button>
+          <button class="pdf-btn" onclick="exportPDF()">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 15V3m0 12l-4-4m4 4l4-4M2 17l.621 2.485A2 2 0 004.561 21h14.878a2 2 0 001.94-1.515L22 17" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span data-i18n>PDF 내보내기</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside id="quick-nav" class="hide-on-pdf">
+    <a href="#hero" class="quick-link" data-target="hero"><span class="label" data-i18n>메인</span><div class="nav-dot"></div></a>
+    <!-- SECTION_NAV_SENSOR -->
+    <a href="#sensor-section" class="quick-link nav-item-sensor" data-target="sensor-section"><span class="label" data-i18n>데이터 요약</span><div class="nav-dot"></div></a>
+    <!-- /SECTION_NAV_SENSOR -->
+    <!-- SECTION_NAV_CAFE -->
+    <a href="#cafe-section" class="quick-link nav-item-cafe" data-target="cafe-section"><span class="label" data-i18n>커뮤니티</span><div class="nav-dot"></div></a>
+    <!-- /SECTION_NAV_CAFE -->
+    <!-- SECTION_NAV_YOUTUBE -->
+    <a href="#youtube-section" class="quick-link nav-item-youtube" data-target="youtube-section"><span class="label" data-i18n>유튜브</span><div class="nav-dot"></div></a>
+    <!-- /SECTION_NAV_YOUTUBE -->
+    <!-- SECTION_NAV_CREATOR -->
+    <a href="#creator-section-1" class="quick-link nav-item-creator" data-target="creator-section-1"><span class="label" data-i18n>크리에이터</span><div class="nav-dot"></div></a>
+    <!-- /SECTION_NAV_CREATOR -->
+    
+    
+    <!-- SECTION_NAV_ISSUES -->
+    <a href="#issues-section" class="quick-link nav-item-issues" data-target="issues-section"><span class="label" data-i18n>주요 이슈</span><div class="nav-dot"></div></a>
+    <!-- /SECTION_NAV_ISSUES -->
+  </aside>
+
+  <section id="hero">
+    <img src="https://i.imgur.com/iEu5W7k.jpeg" class="hero-bg-img" crossorigin="anonymous" alt="Background" onerror="this.style.display='none'">
+    <div class="hero-assets">
+      <img src="" class="char-king" alt="Main Character" style="width: 50vw; right: 6.8%; bottom: -15.0%;" crossorigin="anonymous">
+    </div>
+    
+    <img src="https://i.imgur.com/SXZgFEc.png" class="game-logo-top-right" alt="Game Logo" crossorigin="anonymous">
+
+    <div class="hero-copy">
+      <div class="hero-kicker" id="hero-date-kicker" data-i18n>데이터 동기화 중...</div>
+      <h1 class="hero-title title-font" data-i18n>브롤스타즈 월간 커뮤니티 리포트</h1>
+      <p class="hero-desc" data-i18n>공식 지표 및 주요 여론을 요약한 대시보드입니다.</p>
+      
+      <div class="hero-pills">
+        <span class="hero-pill" id="hero-dau">-</span>
+        <span class="hero-pill" id="hero-views">-</span>
+        <span class="hero-pill" id="hero-interactions">-</span>
+        <span class="hero-pill" id="hero-uploads">-</span>
+      </div>
+    </div>
+
+    <div class="scroll-down hide-on-pdf">SCROLL DOWN ↓</div>
+  </section>
+
+  <div class="report-wrapper">
+    <div class="stack">
+
+      <!-- SECTION_SENSOR -->
+      <section id="sensor-section" class="section-shell reveal">
+        <div class="section-header cyan">
+          <div>
+            <div class="section-label">Data Overview</div>
+            <h2 class="section-title title-font" data-i18n>주요 데이터 지표</h2>
+          </div>
+        </div>
+        <div class="grid-4" style="margin-bottom: 24px;">
+          <div class="glass-card" style="grid-column: span 1;">
+            <span class="metric-mini" data-i18n>월간 평균 활성 유저(DAU)</span>
+            <div class="metric-big num-font"><span class="counter" id="sensor-dau" data-target="0">0</span></div>
+            <div id="diff-sensor-dau"></div>
+          </div>
+        </div>
+        <div class="glass-card" style="margin-bottom: 0px; grid-column: 1 / -1;">
+          <h3 style="margin:0; font-size:20px; color:#0f172a;" data-i18n>일간 지표 추이 및 영상 업로드 영향</h3>
+          <div class="chart-box" style="height: 350px; margin-top: 16px; position:relative;">
+            <canvas id="sensorTrendChart"></canvas>
+          </div>
+          <div style="font-size: 12px; color:#64748b; margin-top:12px; text-align:right;" data-i18n>* 파란색 막대는 영상이 업로드된 날짜입니다. 막대에 마우스를 올려 확인해 보세요!</div>
+        </div>
+      </section>
+      <!-- /SECTION_SENSOR -->
+
+      <!-- SECTION_CAFE -->
+      <section id="cafe-section" class="section-shell reveal">
+        <div class="section-header">
+          <div>
+            <div class="section-label">Community</div>
+            <h2 class="section-title title-font" data-i18n>커뮤니티 활성 지표</h2>
+          </div>
+        </div>
+        <div class="grid-4" style="margin-bottom: 0px;">
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>월간 방문 횟수</span>
+            <div class="metric-big num-font"><span class="counter" id="cafe-visits" data-target="0">0</span></div>
+            <div id="diff-cafe-visits"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>월간 게시글 수</span>
+            <div class="metric-big num-font"><span class="counter" id="cafe-posts" data-target="0">0</span></div>
+            <div id="diff-cafe-posts"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>월간 댓글 수</span>
+            <div class="metric-big num-font"><span class="counter" id="cafe-comments" data-target="0">0</span></div>
+            <div id="diff-cafe-comments"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>신규 가입자 수</span>
+            <div class="metric-big num-font"><span class="counter" id="cafe-newusers" data-target="0">0</span></div>
+            <div id="diff-cafe-newusers"></div>
+          </div>
+        </div>
+      </section>
+      <section id="cafe-section-2" class="section-shell reveal">
+        <div class="section-header">
+          <div>
+            <div class="section-label">Community Demographics</div>
+            <h2 class="section-title title-font" data-i18n>카페 연령별 방문자 분포</h2>
+          </div>
+        </div>
+        <div class="glass-card" style="margin-bottom: 0px;">
+          <div class="chart-box" style="height: 350px;">
+            <canvas id="cafeAgeChart"></canvas>
+          </div>
+        </div>
+      </section>
+      <!-- /SECTION_CAFE -->
+
+      <!-- SECTION_YOUTUBE -->
+      <section id="youtube-section" class="section-shell reveal">
+        <div class="section-header red">
+          <div>
+            <div class="section-label" style="color:var(--cr-red);">YouTube Channel</div>
+            <h2 class="section-title title-font" data-i18n>공식 유튜브 채널 지표</h2>
+          </div>
+        </div>
+        <div class="glass-card" style="margin-bottom: 0;">
+          <h3 style="margin:0; font-size:20px; color:#0f172a;" data-i18n>유튜브 월별 조회수 및 인터랙션 추이 (최근 6개월)</h3>
+          <div class="chart-box" style="height: 350px;">
+            <canvas id="trendLineChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="youtube-section-1-2" class="section-shell reveal">
+        <div class="section-header red">
+          <div>
+            <div class="section-label" style="color:var(--cr-red);">YouTube Metrics</div>
+            <h2 class="section-title title-font" data-i18n>영상 및 게시물 성과</h2>
+          </div>
+        </div>
+        <h3 style="font-size: 24px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; color:#0f172a;" data-i18n>▶ 영상 성과 (VOD & Shorts)</h3>
+        <div class="grid-4" style="margin-bottom: 40px;">
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>VOD 조회수</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-v-views" data-target="0">0</span></div>
+            <span class="metric-sub" id="yt-v-ctr"></span>
+            <div id="diff-yt-v-views" style="margin-top: 8px;"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>VOD 평균 시청</span>
+            <div class="metric-big num-font" id="yt-v-avd">0:00</div>
+            <span class="metric-sub" id="yt-v-imp"></span>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" style="color:#ef4444;" data-i18n>Shorts 조회수</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-s-views" data-target="0">0</span></div>
+            <span class="metric-sub" id="yt-s-active"></span>
+            <div id="diff-yt-s-views" style="margin-top: 8px;"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" style="color:#ef4444;" data-i18n>Shorts 좋아요</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-s-likes" data-target="0">0</span></div>
+            <span class="metric-sub" id="yt-s-subs"></span>
+            <div id="diff-yt-s-likes" style="margin-top: 8px;"></div>
+          </div>
+        </div>
+        <h3 style="font-size: 24px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; color:#0f172a;" data-i18n>💬 커뮤니티 게시물 성과</h3>
+        <div class="grid-3" style="margin-bottom: 0;">
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>게시물 노출수</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-c-imp" data-target="0">0</span></div>
+            <div id="diff-yt-c-imp"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>게시물 좋아요</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-c-likes" data-target="0">0</span></div>
+            <div id="diff-yt-c-likes"></div>
+          </div>
+          <div class="glass-card">
+            <span class="metric-mini" data-i18n>구독자 유입 (커뮤니티)</span>
+            <div class="metric-big num-font"><span class="counter" id="yt-c-subs" data-target="0">0</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="youtube-section-2" class="section-shell reveal">
+        <div class="section-header red">
+          <div>
+            <div class="section-label" style="color:var(--cr-red);">Demographics</div>
+            <h2 class="section-title title-font" data-i18n>유튜브 시청자층 연령 분포</h2>
+          </div>
+        </div>
+        <div class="glass-card" style="margin-bottom: 0;">
+          <div class="chart-box" style="height: 350px;">
+            <canvas id="ytAgeChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="youtube-section-2-2" class="section-shell reveal">
+        <div class="section-header red">
+          <div>
+            <div class="section-label" style="color:var(--cr-red);">Top 3 Contents</div>
+            <h2 class="section-title title-font" data-i18n>이달의 인기 영상</h2>
+          </div>
+        </div>
+        <div class="glass-card" style="padding: 40px 32px; background: #ffffff; margin-bottom: 0;">
+          <div id="topVideoRankList"></div>
+        </div>
+      </section>
+
+      <section id="youtube-section-3" class="section-shell reveal">
+        <div class="section-header red">
+          <div>
+            <div class="section-label" style="color:var(--cr-red);">Video List</div>
+            <h2 class="section-title title-font" data-i18n>월간 영상 상세 데이터</h2>
+          </div>
+        </div>
+        <div class="table-shell" style="margin-bottom:24px;">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:100px; text-align:center;" data-i18n>업로드 일자</th>
+                  <th style="width:80px; text-align:center;" data-i18n>유형</th>
+                  <th style="min-width:260px;" data-i18n>영상 제목 / URL</th>
+                  <th style="min-width:100px; text-align:right;" data-i18n>조회수</th>
+                  <th style="min-width:90px; text-align:right;" data-i18n>좋아요</th>
+                  <th style="min-width:90px; text-align:right;" data-i18n>댓글</th>
+                </tr>
+              </thead>
+              <tbody id="videoTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-actions hide-on-pdf" style="margin-bottom: 0;">
+          <button id="videoMoreBtn" class="more-btn" type="button" data-i18n>더보기</button>
+        </div>
+      </section>
+      <!-- /SECTION_YOUTUBE -->
+
+      <!-- SECTION_CREATOR -->
+      <section id="creator-section-1" class="section-shell reveal">
+        <div class="section-header purple">
+          <div>
+            <div class="section-label" style="color:var(--cr-purple);">Creator Overview</div>
+            <h2 class="section-title title-font" data-i18n>크리에이터 영상 동향</h2>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom: 40px;">
+          <div class="glass-card" style="border-left: 4px solid var(--cr-purple);">
+            <span class="metric-mini" data-i18n>총 조회수 합계</span>
+            <div class="metric-big num-font"><span class="counter" id="cr-total-views" data-target="0">0</span></div>
+            <div id="diff-cr-total-views"></div>
+          </div>
+          <div class="glass-card" style="border-left: 4px solid var(--cr-purple);">
+            <span class="metric-mini" data-i18n>총 좋아요 합계</span>
+            <div class="metric-big num-font"><span class="counter" id="cr-total-likes" data-target="0">0</span></div>
+            <div id="diff-cr-total-likes"></div>
+          </div>
+          <div class="glass-card" style="border-left: 4px solid var(--cr-purple);">
+            <span class="metric-mini" data-i18n>총 댓글 합계</span>
+            <div class="metric-big num-font"><span class="counter" id="cr-total-comments" data-target="0">0</span></div>
+            <div id="diff-cr-total-comments"></div>
+          </div>
+        </div>
+        <div class="glass-card" style="margin-bottom: 0;">
+          <h3 style="margin:0; font-size:20px; color:#0f172a;" data-i18n>상위 크리에이터 월별 조회수 추이 (최근 3개월)</h3>
+          <div class="chart-box" style="height: 300px;">
+            <canvas id="creatorTrendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="creator-section-2" class="section-shell reveal">
+        <div class="section-header purple">
+          <div>
+            <div class="section-label" style="color:var(--cr-purple);">Creator Comparison</div>
+            <h2 class="section-title title-font" data-i18n>크리에이터별 지표 (전월 비교)</h2>
+          </div>
+        </div>
+        <div class="table-shell" style="margin-bottom: 0;">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th style="text-align:center;" data-i18n>크리에이터</th>
+                  <th style="text-align:center;" data-i18n>업로드 수</th>
+                  <th style="text-align:right;" data-i18n>조회수 합계</th>
+                  <th style="text-align:right;" data-i18n>좋아요 합계</th>
+                  <th style="text-align:right;" data-i18n>댓글 합계</th>
+                </tr>
+              </thead>
+              <tbody id="creatorSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="creator-section-3" class="section-shell reveal">
+        <div class="section-header purple">
+          <div>
+            <div class="section-label" style="color:var(--cr-purple);">Creator Video List</div>
+            <h2 class="section-title title-font" data-i18n>크리에이터 상세 영상 목록</h2>
+          </div>
+        </div>
+        <div class="table-shell" style="margin-bottom:24px;">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:100px; text-align:center;" data-i18n>업로드 일자</th>
+                  <th style="width:110px; text-align:center;" data-i18n>크리에이터</th>
+                  <th style="width:80px; text-align:center;" data-i18n>유형</th>
+                  <th style="min-width:260px;" data-i18n>영상 제목 / URL</th>
+                  <th style="min-width:100px; text-align:right;" data-i18n>조회수</th>
+                  <th style="min-width:90px; text-align:right;" data-i18n>좋아요</th>
+                  <th style="min-width:90px; text-align:right;" data-i18n>댓글</th>
+                </tr>
+              </thead>
+              <tbody id="creatorVideoBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-actions hide-on-pdf" style="margin-bottom: 0;">
+          <button id="creatorVideoMoreBtn" class="more-btn" type="button" data-i18n>더보기</button>
+        </div>
+      </section>
+      <!-- /SECTION_CREATOR -->
+
+      
+
+      
+
+      <!-- SECTION_ISSUES -->
+      <section id="issues-section" class="section-shell reveal">
+        <div class="section-header gold" style="position:relative; z-index:2;">
+          <div>
+            <div class="section-label" style="color:var(--cr-gold);">Key Issues</div>
+            <h2 class="section-title title-font" data-i18n>주요 여론 및 이슈 요약</h2>
+          </div>
+        </div>
+
+        <div class="issue-grid" id="issuesList" style="position:relative; z-index:2;">
+          <!-- JS 렌더링 -->
+        </div>
+        <div id="no-issues-msg" style="position:relative; z-index:2; text-align:center; padding: 60px; color:#64748b; font-size:18px; font-weight:800; background:#ffffff; border-radius:var(--radius-2xl); border:1px solid #e2e8f0;" data-i18n>
+          해당 월의 주요 이슈 데이터가 없습니다.
+        </div>
+      </section>
+      <!-- /SECTION_ISSUES -->
+
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwroSaTbYy05vtWPCuilEKv4iqgQ8-BnM1DaqO71Ait2fF1iljvxUJnmoXdkq2hObXnJw/exec"; 
+
+    // --- State & Dictionary Variables ---
+    let globalData = { months: [], cafe: {}, youtube: {}, issues: {}, videos: [], sensor: {}, creatorVideos: [], instagram: [], tiktok: [], words: {} };
+    let cafeAgeChartInstance = null; let ytAgeChartInstance = null; let trendChartInstance = null; let sensorChartInstance = null; let creatorTrendChartInstance = null;
+    let currentSelectedMonth = ""; let showAllVideos = false; let showAllCreatorVideos = false;
+    let currentLang = 'ko'; // 'ko' or 'en'
+
+    // Static Translation Dictionary (UI Elements)
+    const uiDictionary = {
+        "센서타워": "Sensor Tower",
+        "네이버 카페": "Naver Cafe",
+        "유튜브": "YouTube",
+        "크리에이터": "Creator",
+        "인스타그램": "Instagram",
+        "틱톡": "TikTok",
+        "주요 이슈": "Key Issues",
+        "HTML 내보내기": "Export HTML",
+        "PDF 내보내기": "Export PDF",
+        "메인": "Main",
+        "데이터 요약": "Data Overview",
+        "커뮤니티": "Community",
+        "유튜브 데이터": "YouTube Data",
+        "월간 커뮤니티 리포트": "Monthly Community Report",
+        "공식 지표 및 주요 여론을 요약한 대시보드입니다.": "Official Metrics & Key Issues Dashboard.",
+        "클래시 로얄 한국 공식 지표 및 주요 여론을 요약한 대시보드입니다.": "Clash Royale Korea Official Metrics & Key Issues Dashboard.",
+        "구독자": "Subscribers",
+        "평균 DAU": "Avg DAU",
+        "월간 조회수": "Monthly Views",
+        "월간 인터랙션": "Monthly Interactions",
+        "월간 업로드": "Monthly Uploads",
+        "월간 업로드 수": "Monthly Uploads",
+        "센서타워 주요 지표": "Sensor Tower Key Metrics",
+        "주요 데이터 지표": "Key Data Metrics",
+        "월간 평균 활성 유저(DAU)": "Monthly Avg Active Users (DAU)",
+        "월간 평균 DAU": "Monthly Avg DAU",
+        "일간 지표 추이 및 영상 업로드 영향": "Daily Metrics Trend & Video Upload Impact",
+        "일간 DAU 추이 및 영상 업로드 영향": "Daily DAU Trend & Video Upload Impact",
+        "* 파란색 막대는 영상이 업로드된 날짜입니다. 막대에 마우스를 올려 확인해 보세요!": "* Blue bars indicate video upload dates. Hover over them to check!",
+        "* 파란색 막대는 유튜브 영상이 업로드된 날짜입니다. 막대에 마우스를 올려 확인해 보세요!": "* Blue bars indicate YouTube video upload dates. Hover over them to check!",
+        "커뮤니티 활성 지표": "Community Activity Metrics",
+        "월간 방문 횟수": "Monthly Visits",
+        "월간 게시글 수": "Monthly Posts",
+        "월간 댓글 수": "Monthly Comments",
+        "신규 가입자 수": "New Users",
+        "카페 연령별 방문자 분포": "Naver Cafe Visitor Demographics",
+        "공식 유튜브 채널 지표": "Official YouTube Channel Metrics",
+        "유튜브 월별 조회수 및 인터랙션 추이 (최근 6개월)": "YouTube Monthly Views & Interactions (Last 6 Months)",
+        "영상 및 게시물 성과": "Video & Post Performance",
+        "▶ 영상 성과 (VOD & Shorts)": "▶ Video Performance (VOD & Shorts)",
+        "▶ 영상 성과 (VOD & Shorts)": "▶ Video Performance (VOD & Shorts)",
+        "VOD 조회수": "VOD Views",
+        "클릭률": "CTR",
+        "VOD 평균 시청": "VOD Avg. View Duration",
+        "노출수": "Impressions",
+        "Shorts 조회수": "Shorts Views",
+        "유효 조회수": "Viewed (vs Swiped)",
+        "유효 조회": "Viewed",
+        "Shorts 좋아요": "Shorts Likes",
+        "구독자 유입": "Subscribers Gained",
+        "💬 커뮤니티 게시물 성과": "💬 Community Post Performance",
+        "게시물 노출수": "Post Impressions",
+        "게시물 좋아요": "Post Likes",
+        "구독자 유입 (커뮤니티)": "Subscribers Gained (Community)",
+        "유튜브 시청자층 연령 분포": "YouTube Audience Demographics",
+        "이달의 인기 영상": "Top Videos of the Month",
+        "월간 영상 상세 데이터": "Monthly Video Details",
+        "업로드 일자": "Upload Date",
+        "유형": "Type",
+        "영상 제목 / URL": "Video Title / URL",
+        "조회수": "Views",
+        "좋아요": "Likes",
+        "댓글": "Comments",
+        "더보기": "Show More",
+        "접기": "Show Less",
+        "크리에이터 영상 동향": "Creator Video Trends",
+        "총 조회수 합계": "Total Views",
+        "총 좋아요 합계": "Total Likes",
+        "총 댓글 합계": "Total Comments",
+        "상위 크리에이터 월별 조회수 추이 (최근 3개월)": "Top Creators Monthly Views Trend (Last 3 Months)",
+        "크리에이터별 지표 (전월 비교)": "Creator Metrics (MoM Comparison)",
+        "업로드 수": "Uploads",
+        "크리에이터 상세 영상 목록": "Creator Detailed Video List",
+        "인스타그램 상세 성과": "Instagram Performance",
+        "인스타그램 게시물 상세": "Instagram Post Details",
+        "내용 / URL": "Content / URL",
+        "조회/재생수": "Views/Plays",
+        "틱톡 상세 성과": "TikTok Performance",
+        "틱톡 영상 상세": "TikTok Video Details",
+        "주요 여론 및 이슈 요약": "Key Public Opinion & Issues Summary",
+        "해당 월의 주요 이슈 데이터가 없습니다.": "No key issue data for this month.",
+        "이전 데이터 없음": "No Previous Data",
+        "전월 대비": "MoM",
+        "전월 대비 변동 없음": "No MoM Change",
+        "데이터가 없습니다.": "No Data.",
+        "해당 월의 인기 영상 데이터가 없습니다.": "No popular video data for this month.",
+        "해당 월의 크리에이터 데이터가 없습니다.": "No creator data for this month.",
+        "제목": "Title",
+        "데이터": "Data",
+        "조회 수": "Views",
+        "댓글 수": "Comments",
+        "좋아요 수": "Likes",
+        "링크": "Link",
+        "이번 달": "This Month",
+        "이전 달": "Last Month",
+        "일일 DAU": "Daily DAU",
+        "총 조회수 (VOD+Shorts)": "Total Views (VOD+Shorts)",
+        "총 인터랙션 (좋아요+댓글)": "Total Interactions (Likes+Comments)",
+        "복사": "Copy",
+        "복사됨": "Copied",
+        "실패": "Failed",
+        "열기": "Open",
+        "데이터 확인 중...": "Loading data...",
+        "데이터 동기화 중...": "Syncing data...",
+        "10대": "10s", "20대": "20s", "30대": "30s", "40대 이상": "40s+",
+        "13-17세": "13-17", "18-24세": "18-24", "25-34세": "25-34", "35-44세": "35-44",
+        "45-54세": "45-54", "55-64세": "55-64", "65세 이상": "65+"
+    };
+
+    // --- Language Translation Functions ---
+    function toggleLanguage() {
+      currentLang = currentLang === 'ko' ? 'en' : 'ko';
+      document.getElementById('langBtnText').textContent = currentLang === 'ko' ? 'EN' : 'KR';
+      applyStaticTranslations();
+      updateDropdownTranslations();
+      
+      // Update unit suffixes in specific elements if any
+      document.querySelectorAll('.unit-gun').forEach(el => el.style.display = currentLang === 'en' ? 'none' : 'inline');
+
+      if (currentSelectedMonth) {
+        renderDashboard(currentSelectedMonth);
+      }
+    }
+
+    function applyStaticTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        if (!el.dataset.ko) el.dataset.ko = el.innerHTML.trim(); // Save original KR text
+        if (currentLang === 'en') {
+          el.innerHTML = t(el.dataset.ko);
+        } else {
+          el.innerHTML = el.dataset.ko;
+        }
+      });
+    }
+
+    function updateDropdownTranslations() {
+      const select = document.getElementById('month-selector');
+      if (!select || globalData.months.length === 0) return;
+      Array.from(select.options).forEach(opt => {
+        const val = opt.value;
+        if (!val) return;
+        opt.textContent = currentLang === 'en' 
+            ? `${val.split('.')[0]}-${val.split('.')[1]} Report` 
+            : `${val.split('.')[0]}년 ${val.split('.')[1]}월 리포트`;
+      });
+    }
+
+    function t(str) {
+      if (currentLang === 'ko') return str;
+      // 1. 구글시트 Words 탭에서 정의한 동적 번역 (ex. 크리에이터명) 우선
+      if (globalData.words && globalData.words[str]) {
+        return globalData.words[str];
+      }
+      // 2. 하드코딩된 UI 텍스트 번역
+      if (uiDictionary[str]) {
+        return uiDictionary[str];
+      }
+      return str; // 번역이 없으면 원문 반환
+    }
+
+    async function exportHTML() {
+      if (!currentSelectedMonth) { 
+        alert(t("데이터가 없습니다.")); 
+        return; 
+      }
+      const overlay = document.getElementById('loading-overlay');
+      const originalText = overlay.querySelector('.loading-text').textContent;
+      overlay.querySelector('.loading-text').textContent = currentLang === 'en' ? "Generating HTML..." : "HTML 생성 중...";
+      overlay.classList.remove('hide');
+      
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      const clonedDoc = document.documentElement.cloneNode(true);
+      const originalCanvases = document.querySelectorAll('canvas');
+      const clonedCanvases = clonedDoc.querySelectorAll('canvas');
+      
+      for (let i = 0; i < originalCanvases.length; i++) {
+        const img = document.createElement('img');
+        img.src = originalCanvases[i].toDataURL('image/png');
+        img.style.width = '100%'; 
+        img.style.height = '100%'; 
+        img.style.objectFit = 'contain';
+        clonedCanvases[i].parentNode.replaceChild(img, clonedCanvases[i]);
+      }
+
+      const scripts = clonedDoc.querySelectorAll('script'); 
+      scripts.forEach(script => script.remove());
+      
+      const clonedOverlay = clonedDoc.querySelector('#loading-overlay'); 
+      if (clonedOverlay) clonedOverlay.remove();
+      
+      const exportBtns = clonedDoc.querySelectorAll('.pdf-btn'); 
+      exportBtns.forEach(btn => btn.remove());
+
+      const monthSelector = clonedDoc.querySelector('.month-selector');
+      if (monthSelector) {
+        const span = document.createElement('span'); 
+        span.style.color = '#60a5fa'; 
+        span.style.fontWeight = '900'; 
+        span.style.fontSize = '14px';
+        span.textContent = currentLang === 'en' 
+            ? `${currentSelectedMonth.split('.')[0]}-${currentSelectedMonth.split('.')[1]} Report`
+            : `${currentSelectedMonth.split('.')[0]}년 ${currentSelectedMonth.split('.')[1]}월 리포트`;
+        monthSelector.parentNode.replaceChild(span, monthSelector);
+      }
+
+      const reveals = clonedDoc.querySelectorAll('.reveal');
+      reveals.forEach(el => { 
+        el.style.opacity = '1'; 
+        el.style.transform = 'none'; 
+        el.style.transition = 'none'; 
+      });
+
+      const htmlContent = "<!DOCTYPE html>\n" + clonedDoc.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); 
+      a.href = url; 
+      a.download = `MonthlyReport_${currentSelectedMonth}.html`;
+      document.body.appendChild(a); 
+      a.click(); 
+      document.body.removeChild(a); 
+      URL.revokeObjectURL(url);
+      
+      overlay.querySelector('.loading-text').textContent = originalText; 
+      overlay.classList.add('hide');
+    }
+
+    async function exportPDF() {
+      if (!currentSelectedMonth) { 
+        alert(t("데이터가 없습니다.")); 
+        return; 
+      }
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('l', 'mm', 'a4'); 
+      
+      const sectionsToCapture = [];
+      sectionsToCapture.push({ id: 'hero', bg: '#0f172a' });
+      sectionsToCapture.push({ id: 'sensor-section', bg: '#f8fafc' });
+sectionsToCapture.push({ id: 'cafe-section', bg: '#f8fafc' });
+sectionsToCapture.push({ id: 'cafe-section-2', bg: '#f8fafc' });
+sectionsToCapture.push({ id: 'youtube-section', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'youtube-section-1-2', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'youtube-section-2', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'youtube-section-2-2', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'youtube-section-3', bg: '#f8fafc' });
+sectionsToCapture.push({ id: 'creator-section-1', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'creator-section-2', bg: '#f8fafc' });
+      sectionsToCapture.push({ id: 'creator-section-3', bg: '#f8fafc' });
+sectionsToCapture.push({ id: 'issues-section', bg: '#f8fafc' });
+
+
+      const overlay = document.getElementById('loading-overlay');
+      const originalText = overlay.querySelector('.loading-text').textContent;
+      overlay.querySelector('.loading-text').textContent = currentLang === 'en' ? "Generating PDF... (10~15s)" : "PDF 생성 중... (10~15초 소요)";
+      overlay.classList.remove('hide');
+      
+      document.body.classList.add('pdf-export-mode');
+      document.getElementById('top-nav').style.display = 'none';
+      if(document.getElementById('quick-nav')) {
+        document.getElementById('quick-nav').style.display = 'none';
+      }
+      
+      const scrollDown = document.querySelector('.scroll-down'); 
+      if (scrollDown) scrollDown.style.display = 'none';
+      
+      const tableActions = document.querySelectorAll('.table-actions'); 
+      tableActions.forEach(el => el.style.display = 'none');
+      
+      const originalScroll = window.scrollY; 
+      window.scrollTo(0, 0);
+      
+      const originalStyles = [];
+      sectionsToCapture.forEach(sec => {
+        const el = document.getElementById(sec.id);
+        if (el) {
+          originalStyles.push({ 
+            el: el, 
+            w: el.style.width, 
+            h: el.style.height, 
+            minH: el.style.minHeight, 
+            display: el.style.display, 
+            flexDir: el.style.flexDirection, 
+            justify: el.style.justifyContent, 
+            padding: el.style.padding, 
+            margin: el.style.margin, 
+            boxSizing: el.style.boxSizing, 
+            overflow: el.style.overflow 
+          });
+          
+          el.style.width = '1300px'; 
+          el.style.height = '900px'; 
+          el.style.minHeight = '900px'; 
+          el.style.boxSizing = 'border-box'; 
+          el.style.overflow = 'hidden'; 
+          
+          if (sec.id !== 'hero') { 
+            el.style.display = 'flex'; 
+            el.style.flexDirection = 'column'; 
+            el.style.justifyContent = 'center'; 
+            el.style.margin = '0 auto'; 
+            el.style.padding = '50px 60px'; 
+          } else { 
+            el.style.width = '1440px'; 
+            el.style.height = '1018px'; 
+            el.style.minHeight = '1018px'; 
+          }
+        }
+      });
+      
+      document.querySelectorAll('.reveal').forEach(el => { 
+        el.style.opacity = '1'; 
+        el.style.transform = 'none'; 
+        el.style.transition = 'none'; 
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      for (let i = 0; i < sectionsToCapture.length; i++) {
+        const el = document.getElementById(sectionsToCapture[i].id);
+        if (!el) continue;
+        
+        const canvas = await html2canvas(el, { 
+          scale: 2, 
+          useCORS: true, 
+          backgroundColor: sectionsToCapture[i].bg, 
+          windowWidth: 1440 
+        });
+        
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const pdfW = pdf.internal.pageSize.getWidth(); 
+        const pdfH = pdf.internal.pageSize.getHeight();
+        const imgProps = pdf.getImageProperties(imgData);
+        
+        const margin = 10; 
+        const contentW = pdfW - margin * 2; 
+        const contentH = pdfH - margin * 2;
+        
+        let drawW = contentW; 
+        let drawH = (imgProps.height * drawW) / imgProps.width;
+        
+        if (drawH > contentH) { 
+          drawH = contentH; 
+          drawW = (imgProps.width * drawH) / imgProps.height; 
+        }
+        
+        const x = (pdfW - drawW) / 2; 
+        const y = (pdfH - drawH) / 2;
+        
+        if (i > 0) pdf.addPage();
+        
+        pdf.setFillColor(sectionsToCapture[i].bg); 
+        pdf.rect(0, 0, pdfW, pdfH, 'F'); 
+        pdf.addImage(imgData, 'JPEG', x, y, drawW, drawH);
+      }
+
+      pdf.save(`MonthlyReport_${currentSelectedMonth}.pdf`);
+
+      document.body.classList.remove('pdf-export-mode');
+      document.getElementById('top-nav').style.display = '';
+      if(document.getElementById('quick-nav')) {
+        document.getElementById('quick-nav').style.display = 'flex';
+      }
+      if (scrollDown) scrollDown.style.display = '';
+      tableActions.forEach(el => el.style.display = '');
+      
+      originalStyles.forEach(item => { 
+        item.el.style.width = item.w; 
+        item.el.style.height = item.h; 
+        item.el.style.minHeight = item.minH; 
+        item.el.style.display = item.display; 
+        item.el.style.flexDirection = item.flexDir; 
+        item.el.style.justifyContent = item.justify; 
+        item.el.style.padding = item.padding; 
+        item.el.style.margin = item.margin; 
+        item.el.style.boxSizing = item.boxSizing; 
+        item.el.style.overflow = item.overflow; 
+      });
+      
+      document.querySelectorAll('.reveal').forEach(el => { 
+        el.style.transition = ''; 
+      });
+      
+      window.scrollTo(0, originalScroll);
+      overlay.querySelector('.loading-text').textContent = originalText; 
+      overlay.classList.add('hide');
+    }
+
+    function setText(id, text) { 
+      const el = document.getElementById(id); 
+      if (el) el.textContent = text; 
+    }
+    
+    function formatHero(val, unitKo, unitEn = "") {
+      if (val === undefined || val === null || val === 0 || isNaN(val) || val === '-' || val === '0') return '-';
+      return formatNumber(val) + (currentLang === 'en' ? unitEn : unitKo);
+    }
+    
+    function safeNumber(val) { 
+      if (typeof val === 'number') return val; 
+      if (!val) return 0; 
+      return Number(String(val).replace(/,/g, '').replace(/[^0-9.-]+/g,"")) || 0; 
+    }
+    
+    function formatNumber(n) { 
+      return Number(n || 0).toLocaleString('en-US'); 
+    }
+    
+    function fixTimeFormat(str) {
+      if (!str || str === '0:00') return '0:00'; 
+      const parts = String(str).split(':');
+      if (parts.length === 2 && parts[1] === '00' && parseInt(parts[0]) > 0 && parseInt(parts[0]) < 60) return `0:${parts[0].padStart(2, '0')}`;
+      if (parts.length === 3 && parseInt(parts[0]) === 0) return `${parseInt(parts[1])}:${parts[2].padStart(2, '0')}`;
+      return str;
+    }
+    
+    function getYoutubeVideoId(url) { 
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/; 
+      const match = url.match(regExp); 
+      return (match && match[2].length === 11) ? match[2] : null; 
+    }
+    
+    function formatDiffHTML(cur, prev) {
+      if (!prev && prev !== 0) return `<span class="creator-diff-span c-diff-none">(-)</span>`;
+      const diff = cur - prev;
+      if (diff > 0) return `<span class="creator-diff-span c-diff-up">(▲${formatNumber(diff)})</span>`;
+      if (diff < 0) return `<span class="creator-diff-span c-diff-down">(▼${formatNumber(Math.abs(diff))})</span>`;
+      return `<span class="creator-diff-span c-diff-none">(-)</span>`;
+    }
+    
+    function renderDiff(current, prev, elementId) {
+      const el = document.getElementById(elementId); 
+      if (!el) return;
+      if (prev === undefined || prev === null) { 
+        el.innerHTML = `<span class="metric-sub" style="color:#64748b;">${t('이전 데이터 없음')}</span>`; 
+        return; 
+      }
+      const diff = current - prev;
+      if (diff > 0) {
+        el.innerHTML = `<span class="kpi-diff diff-up">${t('전월 대비')} ▲ ${formatNumber(diff)}</span>`;
+      } else if (diff < 0) {
+        el.innerHTML = `<span class="kpi-diff diff-down">${t('전월 대비')} ▼ ${formatNumber(Math.abs(diff))}</span>`;
+      } else {
+        el.innerHTML = `<span class="kpi-diff diff-none">${t('전월 대비 변동 없음')}</span>`;
+      }
+    }
+    
+    function countUp(element, target) {
+      let start = 0; 
+      const duration = 1500; 
+      const startTime = performance.now();
+      function update(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        element.textContent = formatNumber(Math.floor(start + (target - start) * eased));
+        if (progress < 1) {
+          requestAnimationFrame(update); 
+        } else {
+          element.textContent = formatNumber(target);
+        }
+      }
+      requestAnimationFrame(update);
+    }
+    
+    function setCounter(id, val) { 
+      const el = document.getElementById(id); 
+      if(el) { 
+        el.dataset.target = val; 
+        countUp(el, val); 
+      } 
+    }
+
+    async function loadData() {
+      const overlay = document.getElementById('loading-overlay');
+      const msgText = document.getElementById('loading-msg-text');
+      const logo = document.querySelector('.loading-logo');
+
+      applyStaticTranslations();
+
+      if (SCRIPT_URL && SCRIPT_URL.includes("script.google.com/macros/s/")) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 60000); 
+          const response = await fetch(SCRIPT_URL, { method: 'GET', redirect: 'follow', signal: controller.signal });
+          clearTimeout(timeoutId);
+
+          if (!response.ok) throw new Error("HTTP_ERROR");
+          const textData = await response.text();
+          globalData = JSON.parse(textData);
+          
+          if(!globalData.sensor) globalData.sensor = {}; 
+          if(!globalData.creatorVideos) globalData.creatorVideos = [];
+          if(!globalData.instagram) globalData.instagram = [];
+          if(!globalData.tiktok) globalData.tiktok = [];
+          if(!globalData.words) globalData.words = {};
+          
+        } catch (error) {
+          console.error("Data Fetch Error:", error);
+          if (logo) logo.style.display = 'none';
+          
+          let errorReason = "서버 응답을 받는 데 실패했습니다.";
+          if (error.name === "AbortError" || (error.message && error.message.includes("aborted"))) {
+            errorReason = "서버 응답 시간이 초과되었습니다 (데이터 처리량 과다).";
+          }
+          
+          if (msgText) {
+            msgText.innerHTML = `
+              <div style="background:#fee2e2; border:1px solid #ef4444; padding:24px; border-radius:12px; color:#991b1b; max-width:450px; text-align:left; margin-top:20px; line-height: 1.5;">
+                <h3 style="margin:0 0 12px 0; color:#b91c1c; font-size:18px;">⚠️ 데이터 연동 실패</h3>
+                <p style="margin:0 0 12px 0; font-size:14px; font-weight:600;">${errorReason}</p>
+                <ul style="margin:0; padding-left:20px; font-size:13px;">
+                  <li style="margin-bottom:6px;">앱스 스크립트 배포 시 액세스 권한을 반드시 <b>'모든 사용자(Anyone)'</b>로 변경했는지 확인하세요.</li>
+                  <li style="margin-bottom:6px;">구글 시트에 데이터가 너무 많아 로딩이 지연되고 있을 수 있습니다. (최대 60초 대기)</li>
+                  <li>자동 생성기(빌더)에서 URL을 넣고 코드를 재생성하여 최신 상태로 갱신해 보세요.</li>
+                </ul>
+                <div style="margin-top:20px; text-align:center;">
+                  <button onclick="document.getElementById('loading-overlay').classList.add('hide');" style="padding:10px 20px; background:#ef4444; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 6px rgba(239, 68, 68, 0.2);">오류 무시하고 닫기</button>
+                </div>
+              </div>
+            `;
+          }
+          return; 
+        }
+      } else {
+        if (logo) logo.style.display = 'none';
+        if (msgText) {
+          msgText.innerHTML = `
+            <div style="background:#fee2e2; border:1px solid #ef4444; padding:24px; border-radius:12px; color:#991b1b; max-width:450px; text-align:left; margin-top:20px; line-height: 1.5;">
+              <h3 style="margin:0 0 12px 0; color:#b91c1c; font-size:18px;">⚠️ 설정 오류</h3>
+              <p style="margin:0 0 12px 0; font-size:14px; font-weight:600;">유효한 앱스 스크립트 URL이 입력되지 않았습니다.</p>
+              <div style="margin-top:20px; text-align:center;">
+                <button onclick="document.getElementById('loading-overlay').classList.add('hide');" style="padding:10px 20px; background:#ef4444; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 6px rgba(239, 68, 68, 0.2);">오류 무시하고 닫기</button>
+              </div>
+            </div>
+          `;
+        }
+        return;
+      }
+      
+      try {
+        initDropdown();
+      } catch(e) {
+        console.error("UI Render Error:", e);
+      } finally {
+        if (overlay) overlay.classList.add('hide');
+      }
+      
+      window.addEventListener('scroll', () => {
+        let current = '';
+        document.querySelectorAll('section[id]').forEach(sec => { 
+          if (window.scrollY >= sec.offsetTop - 300) {
+            current = sec.id; 
+          }
+        });
+        
+        if (current.startsWith('cafe-section')) current = 'cafe-section';
+        if (current.startsWith('youtube-section')) current = 'youtube-section';
+        if (current.startsWith('creator-section')) current = 'creator-section-1';
+        if (current.startsWith('instagram-section')) current = 'instagram-section';
+        if (current.startsWith('tiktok-section')) current = 'tiktok-section';
+
+        document.querySelectorAll('.quick-link').forEach(link => {
+          const dot = link.querySelector('.nav-dot');
+          if (link && dot) {
+            if (link.dataset.target === current) {
+              dot.classList.add('active'); 
+            } else {
+              dot.classList.remove('active');
+            }
+          }
+        });
+      });
+
+      const videoMoreBtn = document.getElementById('videoMoreBtn');
+      if(videoMoreBtn) {
+        videoMoreBtn.addEventListener('click', () => { 
+          showAllVideos = !showAllVideos; 
+          renderVideoTableOnly(currentSelectedMonth); 
+        });
+      }
+      
+      const creatorVideoMoreBtn = document.getElementById('creatorVideoMoreBtn');
+      if(creatorVideoMoreBtn) {
+        creatorVideoMoreBtn.addEventListener('click', () => { 
+          showAllCreatorVideos = !showAllCreatorVideos; 
+          renderCreatorSection(currentSelectedMonth); 
+        });
+      }
+
+      setTimeout(() => {
+        const qnav = document.getElementById('quick-nav');
+        if(qnav) qnav.classList.add('show');
+        
+        const fx = document.getElementById('screen-fx');
+        if (fx) fx.classList.add('play');
+        
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(e => { 
+            if(e.isIntersecting) e.target.classList.add('visible'); 
+          });
+        }, { threshold: 0.1 });
+        
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+      }, 500);
+    }
+
+    function initDropdown() {
+      const select = document.getElementById('month-selector');
+      if (!select) return;
+      select.innerHTML = '';
+      
+      const months = globalData.months || [];
+      if (months.length === 0) {
+        select.innerHTML = `<option>${t('데이터가 없습니다.')}</option>`;
+        const kicker = document.getElementById('hero-date-kicker');
+        if(kicker) kicker.textContent = t('데이터가 없습니다.');
+        return;
+      }
+
+      months.forEach(month => {
+        const option = document.createElement('option');
+        option.value = month;
+        select.appendChild(option);
+      });
+      
+      updateDropdownTranslations();
+
+      select.addEventListener('change', (e) => {
+        currentSelectedMonth = e.target.value;
+        showAllVideos = false;
+        showAllCreatorVideos = false;
+        
+        const vBtn = document.getElementById('videoMoreBtn');
+        if(vBtn) vBtn.textContent = t('더보기');
+        
+        const cvBtn = document.getElementById('creatorVideoMoreBtn');
+        if(cvBtn) cvBtn.textContent = t('더보기');
+        
+        renderDashboard(currentSelectedMonth);
+      });
+
+      currentSelectedMonth = months[0];
+      renderDashboard(currentSelectedMonth);
+    }
+
+    function renderDashboard(month) {
+      if (!month) return;
+      setText('hero-date-kicker', currentLang === 'en' 
+        ? `Data as of ${month.split('.')[0]}-${month.split('.')[1]}` 
+        : `${month.split('.')[0]}년 ${month.split('.')[1]}월 데이터 기준`
+      );
+
+      const cafeData = globalData.cafe[month] || {};
+      const ytData = globalData.youtube[month] || {};
+      const issueData = globalData.issues[month] || [];
+      const sensorData = globalData.sensor[month] || {};
+      
+      const monthsList = globalData.months || [];
+      const currentIdx = monthsList.indexOf(month);
+      const prevMonth = currentIdx >= 0 && currentIdx < monthsList.length - 1 ? monthsList[currentIdx + 1] : null;
+      const prevCafe = prevMonth ? globalData.cafe[prevMonth] : null;
+      const prevYt = prevMonth ? globalData.youtube[prevMonth] : null;
+      const prevSensor = prevMonth ? globalData.sensor[prevMonth] : null;
+
+      /* SECTION_CALL_SENSOR */
+      if(document.getElementById('sensor-dau')) {
+        setCounter('sensor-dau', safeNumber(sensorData.dau));
+        renderDiff(safeNumber(sensorData.dau), prevSensor ? safeNumber(prevSensor.dau) : null, 'diff-sensor-dau');
+        renderSensorChart(month);
+      }
+      /* /SECTION_CALL_SENSOR */
+
+      /* SECTION_CALL_CAFE */
+      if(document.getElementById('cafe-visits')) {
+        setCounter('cafe-visits', safeNumber(cafeData.visits));
+        setCounter('cafe-posts', safeNumber(cafeData.posts));
+        setCounter('cafe-comments', safeNumber(cafeData.comments));
+        setCounter('cafe-newusers', safeNumber(cafeData.newUsers));
+        
+        renderDiff(safeNumber(cafeData.visits), prevCafe ? safeNumber(prevCafe.visits) : null, 'diff-cafe-visits');
+        renderDiff(safeNumber(cafeData.posts), prevCafe ? safeNumber(prevCafe.posts) : null, 'diff-cafe-posts');
+        renderDiff(safeNumber(cafeData.comments), prevCafe ? safeNumber(prevCafe.comments) : null, 'diff-cafe-comments');
+        renderDiff(safeNumber(cafeData.newUsers), prevCafe ? safeNumber(prevCafe.newUsers) : null, 'diff-cafe-newusers');
+        
+        renderCafeChart(cafeData, prevCafe, month, prevMonth);
+      }
+      /* /SECTION_CALL_CAFE */
+
+      /* SECTION_CALL_YOUTUBE */
+      if(document.getElementById('yt-v-views')) {
+        setCounter('yt-v-views', safeNumber(ytData.vViews));
+        setText('yt-v-ctr', `${t('클릭률')}: ${ytData.vCtr || '0%'}`);
+        setText('yt-v-avd', fixTimeFormat(ytData.vDuration));
+        setText('yt-v-imp', `${t('노출수')}: ${formatNumber(safeNumber(ytData.vImp))}`);
+
+        setCounter('yt-s-views', safeNumber(ytData.sViews));
+        setText('yt-s-active', `${t('유효 조회수')}: ${formatNumber(safeNumber(ytData.sActive))}`);
+        setCounter('yt-s-likes', safeNumber(ytData.sLikes));
+        setText('yt-s-subs', `${t('구독자 유입')}: ${formatNumber(safeNumber(ytData.sSubs))}`);
+
+        setCounter('yt-c-imp', safeNumber(ytData.cImp));
+        setCounter('yt-c-likes', safeNumber(ytData.cLikes));
+        setCounter('yt-c-subs', safeNumber(ytData.cSubs));
+
+        renderDiff(safeNumber(ytData.vViews), prevYt ? safeNumber(prevYt.vViews) : null, 'diff-yt-v-views');
+        renderDiff(safeNumber(ytData.sViews), prevYt ? safeNumber(prevYt.sViews) : null, 'diff-yt-s-views');
+        renderDiff(safeNumber(ytData.sLikes), prevYt ? safeNumber(prevYt.sLikes) : null, 'diff-yt-s-likes');
+        renderDiff(safeNumber(ytData.cImp), prevYt ? safeNumber(prevYt.cImp) : null, 'diff-yt-c-imp');
+        renderDiff(safeNumber(ytData.cLikes), prevYt ? safeNumber(prevYt.cLikes) : null, 'diff-yt-c-likes');
+
+        renderYTChart(ytData, prevYt, month, prevMonth);
+        renderVideoSection(month);
+        renderTrendLineChart(month);
+      }
+      /* /SECTION_CALL_YOUTUBE */
+
+      // Hero Pills 업데이트 
+      const monthVideos = (globalData.videos || []).filter(v => v.month === month);
+      const ytMetrics = globalData.metrics ? globalData.metrics[month] : null;
+      
+      let subs = '-';
+      let totalViews = safeNumber(ytData.vViews) + safeNumber(ytData.sViews);
+      let totalUploads = monthVideos.length;
+      
+      if (totalViews === 0 && monthVideos.length > 0) {
+        totalViews = monthVideos.reduce((sum, v) => sum + safeNumber(v.views), 0);
+      }
+      
+      if (ytMetrics) {
+        if(ytMetrics.totalViews) totalViews = safeNumber(ytMetrics.totalViews);
+        if(ytMetrics.totalUploads) totalUploads = safeNumber(ytMetrics.totalUploads);
+      }
+
+      let autoLikes = 0, autoComments = 0;
+      monthVideos.forEach(v => {
+         autoLikes += safeNumber(v.likes);
+         autoComments += safeNumber(v.comments);
+      });
+      let totalInteractions = autoLikes + autoComments + safeNumber(ytData.cLikes);
+      
+      setText('hero-views', `${t('월간 조회수')} ${formatHero(totalViews, '회', '')}`);
+      setText('hero-dau', `${t('평균 DAU')} ${formatHero(safeNumber(sensorData.dau), '명', '')}`);
+      setText('hero-uploads', `${t('월간 업로드')} ${formatHero(totalUploads, '건', '')}`);
+      setText('hero-interactions', `${t('월간 인터랙션')} ${formatHero(totalInteractions, '건', '')}`);
+
+      /* SECTION_CALL_CREATOR */
+      renderCreatorSection(month, prevMonth);
+      renderCreatorTrendChart(month);
+      /* /SECTION_CALL_CREATOR */
+
+      
+
+      
+
+      /* SECTION_CALL_ISSUES */
+      const issuesList = document.getElementById('issuesList');
+      const noIssuesMsg = document.getElementById('no-issues-msg');
+      
+      if (issueData.length > 0) {
+        if (issuesList) {
+          issuesList.style.display = 'grid';
+          issuesList.innerHTML = issueData.map(issue => {
+            const escHtml = (str) => String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            let displaySummary = issue.summary; 
+            if (currentLang === 'en') {
+               displaySummary = issue.summaryEn ? issue.summaryEn : issue.summary;
+            }
+            displaySummary = escHtml(displaySummary).replace(/\n/g, '<br>');
+            const displayTopic = escHtml(issue.topic);
+            const displayKeyword = escHtml(issue.keyword);
+            return `
+            <div class="issue-card">
+              <h3 class="issue-topic">${t(displayTopic)}</h3>
+              <span class="issue-keyword">${t(displayKeyword)}</span>
+              <div class="issue-summary">${displaySummary}</div>
+            </div>
+            `;
+          }).join('');
+        }
+        if (noIssuesMsg) noIssuesMsg.style.display = 'none';
+      } else {
+        if (issuesList) issuesList.style.display = 'none';
+        if (noIssuesMsg) noIssuesMsg.style.display = 'block';
+      }
+      /* /SECTION_CALL_ISSUES */
+    }
+
+    function renderSnsTable(tbodyId, data) {
+      const vBody = document.getElementById(tbodyId);
+      if (data.length > 0 && vBody) {
+        vBody.innerHTML = data.map((v) => {
+          return `
+            <tr>
+              <td style="text-align:center;"><span class="num-font">${v.date}</span></td>
+              <td>
+                <div class="video-title" style="max-width:400px; -webkit-line-clamp: 3;">${v.content}</div>
+                <div class="video-url">
+                  <span class="url-text" title="${v.url}">${v.url}</span>
+                  <a class="url-btn open-btn" href="${v.url}" target="_blank" rel="noopener noreferrer">${t('열기')}</a>
+                  <button class="url-btn copy-btn" data-url="${v.url}">${t('복사')}</button>
+                </div>
+              </td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.views))}</td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.likes))}</td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.comments))}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (vBody) {
+        vBody.querySelectorAll('.copy-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            try {
+              const ta = document.createElement('textarea');
+              ta.value = btn.dataset.url || '';
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              
+              btn.textContent = t('복사됨');
+              setTimeout(() => { 
+                btn.textContent = t('복사'); 
+              }, 1000);
+            } catch (e) {
+              btn.textContent = t('실패');
+              setTimeout(() => { 
+                btn.textContent = t('복사'); 
+              }, 1000);
+            }
+          });
+        });
+      }
+    }
+    
+    function renderCreatorTrendChart(selectedMonth) {
+      if (!globalData.months || globalData.months.length === 0) return;
+      if (typeof Chart === 'undefined') return;
+      
+      Chart.defaults.font.family = "'Pretendard', sans-serif";
+
+      const allMonthsDesc = globalData.months || [];
+      const idx = allMonthsDesc.indexOf(selectedMonth);
+      if (idx === -1) return;
+
+      const targetMonths = allMonthsDesc.slice(idx, idx + 3).reverse();
+      const labels = targetMonths.map(m => currentLang === 'en' ? `${m.split('.')[1]}` : `${m.split('.')[1]}월`);
+
+      const curMonthVideos = (globalData.creatorVideos || []).filter(v => v.month === selectedMonth);
+      const creatorViewsMap = {};
+      curMonthVideos.forEach(v => {
+        if (!creatorViewsMap[v.creator]) creatorViewsMap[v.creator] = 0;
+        creatorViewsMap[v.creator] += safeNumber(v.views);
+      });
+
+      const topCreators = Object.keys(creatorViewsMap)
+        .sort((a, b) => creatorViewsMap[b] - creatorViewsMap[a])
+        .slice(0, 5); 
+
+      const colors = ['#8b5cf6', '#3b82f6', '#ec4899', '#f59e0b', '#10b981'];
+
+      const datasets = topCreators.map((creator, i) => {
+        const data = targetMonths.map(m => {
+          const monthVids = (globalData.creatorVideos || []).filter(v => v.month === m && v.creator === creator);
+          return monthVids.reduce((sum, v) => sum + safeNumber(v.views), 0);
+        });
+
+        return {
+          label: t(creator),
+          data: data,
+          borderColor: colors[i % colors.length],
+          backgroundColor: colors[i % colors.length] + '1A',
+          borderWidth: 3,
+          pointBackgroundColor: colors[i % colors.length],
+          tension: 0.4,
+          fill: false
+        };
+      });
+
+      if (creatorTrendChartInstance) creatorTrendChartInstance.destroy();
+      const ctxContainer = document.getElementById('creatorTrendChart');
+      if (!ctxContainer) return;
+      
+      const ctx = ctxContainer.getContext('2d');
+      creatorTrendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: datasets
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { 
+            legend: { position: 'top', labels: { color: '#64748b', font: { weight: 'bold' } } },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.dataset.label + ': ' + formatNumber(context.raw);
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#64748b', font: { weight: 'bold' } }, grid: { color: '#e2e8f0' } },
+            y: { ticks: { color: '#64748b' }, grid: { color: '#e2e8f0' }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function renderCreatorSection(month, prevMonth) {
+      if(!document.getElementById('cr-total-views')) return;
+      
+      const allCreatorVids = globalData.creatorVideos || [];
+      const curVideos = allCreatorVids.filter(v => v.month === month).sort((a,b) => safeNumber(b.views) - safeNumber(a.views));
+      const prevVideos = prevMonth ? allCreatorVids.filter(v => v.month === prevMonth) : [];
+
+      let curTotalViews = 0, curTotalLikes = 0, curTotalComments = 0;
+      let prevTotalViews = 0, prevTotalLikes = 0, prevTotalComments = 0;
+      
+      const creatorMap = {};
+
+      curVideos.forEach(v => {
+        curTotalViews += safeNumber(v.views);
+        curTotalLikes += safeNumber(v.likes);
+        curTotalComments += safeNumber(v.comments);
+
+        if (!creatorMap[v.creator]) {
+          creatorMap[v.creator] = { curUploads: 0, curViews: 0, curLikes: 0, curComments: 0, prevViews: 0, prevLikes: 0, prevComments: 0 };
+        }
+        creatorMap[v.creator].curUploads++;
+        creatorMap[v.creator].curViews += safeNumber(v.views);
+        creatorMap[v.creator].curLikes += safeNumber(v.likes);
+        creatorMap[v.creator].curComments += safeNumber(v.comments);
+      });
+
+      prevVideos.forEach(v => {
+        prevTotalViews += safeNumber(v.views);
+        prevTotalLikes += safeNumber(v.likes);
+        prevTotalComments += safeNumber(v.comments);
+
+        if (!creatorMap[v.creator]) {
+          creatorMap[v.creator] = { curUploads: 0, curViews: 0, curLikes: 0, curComments: 0, prevViews: 0, prevLikes: 0, prevComments: 0 };
+        }
+        creatorMap[v.creator].prevViews += safeNumber(v.views);
+        creatorMap[v.creator].prevLikes += safeNumber(v.likes);
+        creatorMap[v.creator].prevComments += safeNumber(v.comments);
+      });
+
+      setCounter('cr-total-views', curTotalViews);
+      setCounter('cr-total-likes', curTotalLikes);
+      setCounter('cr-total-comments', curTotalComments);
+      
+      renderDiff(curTotalViews, prevMonth ? prevTotalViews : null, 'diff-cr-total-views');
+      renderDiff(curTotalLikes, prevMonth ? prevTotalLikes : null, 'diff-cr-total-likes');
+      renderDiff(curTotalComments, prevMonth ? prevTotalComments : null, 'diff-cr-total-comments');
+
+      const crTbody = document.getElementById('creatorSummaryBody');
+      const sortedCreators = Object.keys(creatorMap).sort((a,b) => creatorMap[b].curViews - creatorMap[a].curViews);
+
+      if (crTbody) {
+        if (sortedCreators.length > 0) {
+          crTbody.innerHTML = sortedCreators.map(name => {
+            const d = creatorMap[name];
+            if (d.curUploads === 0 && d.prevViews === 0) return ''; 
+            return `
+              <tr>
+                <td style="text-align:center;"><span class="creator-badge">${t(name)}</span></td>
+                <td style="text-align:center; font-weight:900;" class="num-font">${d.curUploads}${currentLang === 'en' ? '' : '건'}</td>
+                <td style="text-align:right;">
+                  <span class="num-font" style="font-weight:900;">${formatNumber(d.curViews)}</span>
+                  ${formatDiffHTML(d.curViews, prevMonth ? d.prevViews : null)}
+                </td>
+                <td style="text-align:right;">
+                  <span class="num-font" style="font-weight:900;">${formatNumber(d.curLikes)}</span>
+                  ${formatDiffHTML(d.curLikes, prevMonth ? d.prevLikes : null)}
+                </td>
+                <td style="text-align:right;">
+                  <span class="num-font" style="font-weight:900;">${formatNumber(d.curComments)}</span>
+                  ${formatDiffHTML(d.curComments, prevMonth ? d.prevComments : null)}
+                </td>
+              </tr>
+            `;
+          }).join('');
+        } else {
+          crTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:30px; color:#94a3b8;">${t('해당 월의 크리에이터 데이터가 없습니다.')}</td></tr>`;
+        }
+      }
+
+      const vBody = document.getElementById('creatorVideoBody');
+      const vBtn = document.getElementById('creatorVideoMoreBtn');
+      
+      const rowsToShow = showAllCreatorVideos ? curVideos : curVideos.slice(0, 10);
+      
+      if (vBody) {
+        if (curVideos.length > 0) {
+          vBody.innerHTML = rowsToShow.map((v) => {
+            const tagClass = v.type.toUpperCase() === 'VOD' ? 'vod' : 'shorts';
+            return `
+            <tr>
+              <td style="text-align:center;"><span class="num-font">${v.date}</span></td>
+              <td style="text-align:center;"><span class="creator-badge">${t(v.creator)}</span></td>
+              <td style="text-align:center;"><span class="type-badge ${tagClass}">${v.type}</span></td>
+              <td>
+                <div class="video-title">${v.title}</div>
+                <div class="video-url">
+                  <span class="url-text" title="${v.url}">${v.url}</span>
+                  <a class="url-btn open-btn" href="${v.url}" target="_blank" rel="noopener noreferrer">${t('열기')}</a>
+                  <button class="url-btn copy-btn" data-url="${v.url}">${t('복사')}</button>
+                </div>
+              </td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.views))}</td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.likes))}</td>
+              <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.comments))}</td>
+            </tr>
+            `;
+          }).join('');
+
+          if(vBtn) {
+            vBtn.style.display = curVideos.length > 10 ? 'inline-flex' : 'none';
+            vBtn.textContent = showAllCreatorVideos ? t('접기') : `${t('더보기')} (${curVideos.length - 10}${currentLang==='en'?' more':'개 더'})`;
+          }
+        } else {
+          vBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:40px; color:#cbd5e1;">${t('데이터가 없습니다.')}</td></tr>`;
+          if(vBtn) vBtn.style.display = 'none';
+        }
+
+        vBody.querySelectorAll('.copy-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            try {
+              const ta = document.createElement('textarea');
+              ta.value = btn.dataset.url || '';
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              
+              btn.textContent = t('복사됨');
+              setTimeout(() => { btn.textContent = t('복사'); }, 1000);
+            } catch (e) {
+              btn.textContent = t('실패');
+              setTimeout(() => { btn.textContent = t('복사'); }, 1000);
+            }
+          });
+        });
+      }
+    }
+
+    function customDAUTooltipHandler(context) {
+      const {chart, tooltip} = context;
+      let tooltipEl = document.getElementById('chartjs-custom-tooltip');
+
+      if (!tooltipEl) {
+        tooltipEl = document.createElement('div');
+        tooltipEl.id = 'chartjs-custom-tooltip';
+        tooltipEl.style.background = 'rgba(15, 23, 42, 0.95)';
+        tooltipEl.style.borderRadius = '12px';
+        tooltipEl.style.opacity = 1;
+        tooltipEl.style.pointerEvents = 'none';
+        tooltipEl.style.position = 'absolute';
+        tooltipEl.style.transform = 'translate(-50%, 0)';
+        tooltipEl.style.transition = 'all .1s ease';
+        tooltipEl.style.zIndex = 99999;
+        tooltipEl.style.padding = '16px';
+        tooltipEl.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+        tooltipEl.style.width = '240px';
+        document.body.appendChild(tooltipEl);
+      }
+
+      if (tooltip.opacity === 0) {
+        tooltipEl.style.opacity = 0;
+        return;
+      }
+
+      const dataIndex = tooltip.dataPoints[0].dataIndex;
+      const datasetIndex = tooltip.dataPoints[0].datasetIndex;
+      const dauValue = chart.data.datasets[datasetIndex].data[dataIndex];
+      const videoInfo = chart.data.datasets[datasetIndex].videoData ? chart.data.datasets[datasetIndex].videoData[dataIndex] : null;
+
+      let innerHtml = `<div style="font-weight: 900; font-size: 15px; margin-bottom: ${videoInfo ? '12px' : '0'}; color: #fff; text-align: center;">DAU: ${formatNumber(dauValue)}</div>`;
+
+      if (videoInfo) {
+        const videoId = getYoutubeVideoId(videoInfo.url);
+        const thumbUrl = videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : 'https://i.imgur.com/6xVELW0.png';
+        const tagClass = videoInfo.type.toUpperCase() === 'VOD' ? 'vod' : 'shorts';
+        const tagColor = tagClass === 'vod' ? '#3b82f6' : '#ef4444';
+        const tagBg = tagClass === 'vod' ? '#eff6ff' : '#fef2f2';
+        
+        innerHtml += `
+          <div style="border-top: 1px solid rgba(255,255,255,0.15); margin-bottom: 12px;"></div>
+          <img src="${thumbUrl}" style="width: 100%; border-radius: 8px; margin-bottom: 12px; object-fit: cover; aspect-ratio: 16/9; border: 1px solid rgba(255,255,255,0.1);" crossorigin="anonymous">
+          <div style="font-size: 11px; font-weight: 800; margin-bottom: 6px; display: flex; align-items: center;">
+            <span style="background: ${tagBg}; color: ${tagColor}; padding: 3px 8px; border-radius: 6px;">${videoInfo.type}</span>
+          </div>
+          <div style="font-size: 14px; font-weight: 700; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 10px; color: #fff; word-break: keep-all;">
+            ${videoInfo.title}
+          </div>
+          <div style="font-size: 12px; color: #cbd5e1; display:flex; gap: 12px; font-family:'Montserrat', sans-serif; font-weight: 600;">
+            <span>👁️ ${formatNumber(videoInfo.views)}</span>
+            <span>❤️ ${formatNumber(videoInfo.likes)}</span>
+          </div>
+        `;
+      }
+
+      tooltipEl.innerHTML = innerHtml;
+
+      const position = chart.canvas.getBoundingClientRect();
+      tooltipEl.style.opacity = 1;
+      
+      let left = position.left + window.scrollX + tooltip.caretX;
+      let top = position.top + window.scrollY + tooltip.caretY - tooltipEl.offsetHeight - 20;
+      
+      if (top < window.scrollY) {
+        top = position.top + window.scrollY + tooltip.caretY + 20;
+      }
+      const rightEdge = left + (tooltipEl.offsetWidth / 2);
+      const leftEdge = left - (tooltipEl.offsetWidth / 2);
+      if (rightEdge > window.innerWidth) {
+          left = window.innerWidth - (tooltipEl.offsetWidth / 2) - 10;
+      }
+      if (leftEdge < 0) {
+          left = (tooltipEl.offsetWidth / 2) + 10;
+      }
+
+      tooltipEl.style.left = left + 'px';
+      tooltipEl.style.top = top + 'px';
+    }
+
+    function renderSensorChart(selectedMonth) {
+      if (!globalData.sensor || !globalData.sensor[selectedMonth]) return;
+      if (typeof Chart === 'undefined') return;
+      
+      Chart.defaults.font.family = "'Pretendard', sans-serif";
+      
+      const sensorData = globalData.sensor[selectedMonth] || {};
+      const dailyData = sensorData.daily || [];
+      
+      const labels = [];
+      const dauValues = [];
+      const bgColors = [];
+      const videoDataArr = [];
+
+      const monthVideos = (globalData.videos || []).filter(v => v.month === selectedMonth);
+
+      dailyData.forEach(d => {
+        const dayNum = parseInt(d.date.slice(-2), 10);
+        labels.push(`${dayNum}`);
+        dauValues.push(d.dau);
+
+        const dd = d.date.replace(/-/g, '.');
+        const matchedVideos = monthVideos.filter(v => v.date.replace(/-/g, '.') === dd).sort((a,b) => safeNumber(b.views) - safeNumber(a.views));
+        const topVideo = matchedVideos.length > 0 ? matchedVideos[0] : null;
+
+        if (topVideo) {
+          bgColors.push('#3b82f6');
+          videoDataArr.push(topVideo);
+        } else {
+          bgColors.push('#e2e8f0');
+          videoDataArr.push(null);
+        }
+      });
+
+      if (sensorChartInstance) sensorChartInstance.destroy();
+      const ctxContainer = document.getElementById('sensorTrendChart');
+      if(!ctxContainer) return;
+      
+      const ctx = ctxContainer.getContext('2d');
+      sensorChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: t('일일 DAU'),
+            data: dauValues,
+            backgroundColor: bgColors,
+            borderRadius: 4,
+            videoData: videoDataArr
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { 
+            legend: { display: false },
+            tooltip: { 
+              enabled: false,
+              external: customDAUTooltipHandler
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#64748b', font: { weight: 'bold', size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#f1f5f9' } }
+          }
+        }
+      });
+    }
+
+    function renderTrendLineChart(selectedMonth) {
+      if (!globalData.months || globalData.months.length === 0) return;
+      if (typeof Chart === 'undefined') return;
+      Chart.defaults.font.family = "'Pretendard', sans-serif";
+      
+      const allMonthsDesc = globalData.months || [];
+      const idx = allMonthsDesc.indexOf(selectedMonth);
+      if (idx === -1) return;
+
+      const targetMonths = allMonthsDesc.slice(idx, idx + 6).reverse();
+      const labels = [];
+      const viewData = [];
+      const interactionData = [];
+
+      targetMonths.forEach(m => {
+        labels.push(currentLang === 'en' ? `${m.split('.')[1]}` : `${m.split('.')[1]}월`);
+        const yt = globalData.youtube[m] || {};
+        const cViews = safeNumber(yt.vViews) + safeNumber(yt.sViews);
+        
+        let cLikes = 0, cComms = 0;
+        const monthVids = (globalData.videos || []).filter(v => v.month === m);
+        monthVids.forEach(v => { 
+          cLikes += safeNumber(v.likes); 
+          cComms += safeNumber(v.comments); 
+        });
+        const cInt = cLikes + cComms + safeNumber(yt.cLikes);
+
+        viewData.push(cViews);
+        interactionData.push(cInt);
+      });
+
+      if (trendChartInstance) trendChartInstance.destroy();
+      const ctxContainer = document.getElementById('trendLineChart');
+      if (!ctxContainer) return;
+      
+      const ctx = ctxContainer.getContext('2d');
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: t('총 조회수 (VOD+Shorts)'),
+              data: viewData,
+              borderColor: '#fbbf24', 
+              backgroundColor: 'rgba(251, 191, 36, 0.1)',
+              borderWidth: 3,
+              pointBackgroundColor: '#fbbf24',
+              tension: 0.4, fill: true, yAxisID: 'y'
+            },
+            {
+              label: t('총 인터랙션 (좋아요+댓글)'),
+              data: interactionData,
+              borderColor: '#3b82f6', 
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              borderWidth: 3,
+              pointBackgroundColor: '#3b82f6',
+              tension: 0.4, fill: true, yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: '#64748b', font: { weight: 'bold' } } } },
+          scales: {
+            x: { ticks: { color: '#64748b', font: { weight: 'bold' } }, grid: { color: '#e2e8f0' } },
+            y: { type: 'linear', display: true, position: 'left', ticks: { color: '#fbbf24' }, grid: { color: '#e2e8f0' } },
+            y1: { type: 'linear', display: true, position: 'right', ticks: { color: '#3b82f6' }, grid: { drawOnChartArea: false } },
+          }
+        }
+      });
+    }
+
+    function renderVideoSection(month) {
+      const topContainer = document.getElementById('topVideoRankList');
+      if(!topContainer) return;
+      
+      const videos = (globalData.videos || []).filter(v => v.month === month).sort((a, b) => safeNumber(b.views) - safeNumber(a.views));
+      const top3 = videos.slice(0, 3);
+      
+      if (top3.length > 0) {
+        topContainer.innerHTML = '<div class="top-3-grid">' + top3.map((v, index) => {
+          const tagClass = v.type.toUpperCase() === 'VOD' ? 'vod' : 'shorts';
+          const videoId = getYoutubeVideoId(v.url);
+          const thumbUrl = videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : 'https://i.imgur.com/6xVELW0.png';
+          
+          return `
+          <div class="top-video-card">
+            <div class="top-video-thumb-wrap">
+              <div class="top-video-rank-badge">${index + 1}</div>
+              <img src="${thumbUrl}" alt="thumbnail" class="top-video-thumb-img" crossorigin="anonymous">
+            </div>
+            <table class="top-video-table">
+              <tr>
+                <th class="tv-head">${t('제목')}</th>
+                <td colspan="3" class="tv-title">
+                  <span class="type-badge ${tagClass}" style="margin-right:8px; flex-shrink:0;">${v.type}</span> ${v.title}
+                </td>
+              </tr>
+              <tr>
+                <th rowspan="2" class="tv-head">${t('데이터')}</th>
+                <td class="tv-subhead">${t('조회 수')}</td>
+                <td class="tv-subhead">${t('댓글 수')}</td>
+                <td class="tv-subhead">${t('좋아요 수')}</td>
+              </tr>
+              <tr>
+                <td class="tv-data-val">${formatNumber(safeNumber(v.views))}</td>
+                <td class="tv-data-val">${formatNumber(safeNumber(v.comments))}</td>
+                <td class="tv-data-val">${formatNumber(safeNumber(v.likes))}</td>
+              </tr>
+              <tr>
+                <th class="tv-head">${t('링크')}</th>
+                <td colspan="3" class="tv-link-td">
+                  <a href="${v.url}" target="_blank" class="tv-link">${v.url}</a>
+                </td>
+              </tr>
+            </table>
+          </div>
+          `;
+        }).join('') + '</div>';
+      } else {
+        topContainer.innerHTML = `<div style="color:#94a3b8; text-align:center; padding: 40px; background:#f8fafc; border-radius:16px;">${t('해당 월의 인기 영상 데이터가 없습니다.')}</div>`;
+      }
+
+      renderVideoTableOnly(month, videos);
+    }
+    
+    function renderVideoTableOnly(month, cachedVideos) {
+      const vBody = document.getElementById('videoTableBody');
+      if(!vBody) return;
+      
+      const videos = cachedVideos || (globalData.videos || []).filter(v => v.month === month).sort((a, b) => safeNumber(b.views) - safeNumber(a.views));
+      const vBtn = document.getElementById('videoMoreBtn');
+      
+      const rowsToShow = showAllVideos ? videos : videos.slice(0, 5);
+      if (videos.length > 0) {
+        vBody.innerHTML = rowsToShow.map((v) => {
+          const tagClass = v.type.toUpperCase() === 'VOD' ? 'vod' : 'shorts';
+          return `
+          <tr>
+            <td style="text-align:center;"><span class="num-font">${v.date}</span></td>
+            <td style="text-align:center;"><span class="type-badge ${tagClass}">${v.type}</span></td>
+            <td>
+              <div class="video-title">${v.title}</div>
+              <div class="video-url">
+                <span class="url-text" title="${v.url}">${v.url}</span>
+                <a class="url-btn open-btn" href="${v.url}" target="_blank" rel="noopener noreferrer">${t('열기')}</a>
+                <button class="url-btn copy-btn" data-url="${v.url}">${t('복사')}</button>
+              </div>
+            </td>
+            <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.views))}</td>
+            <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.likes))}</td>
+            <td style="text-align:right; font-weight:900;" class="num-font">${formatNumber(safeNumber(v.comments))}</td>
+          </tr>
+          `;
+        }).join('');
+
+        if (vBtn) {
+          vBtn.style.display = videos.length > 5 ? 'inline-flex' : 'none';
+          vBtn.textContent = showAllVideos ? t('접기') : `${t('더보기')} (${videos.length - 5}${currentLang==='en'?' more':'개 더'})`;
+        }
+      } else {
+        vBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:40px; color:#cbd5e1;">${t('데이터가 없습니다.')}</td></tr>`;
+        if (vBtn) vBtn.style.display = 'none';
+      }
+
+      vBody.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = btn.dataset.url || '';
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            
+            btn.textContent = t('복사됨');
+            setTimeout(() => { btn.textContent = t('복사'); }, 1000);
+          } catch (e) {
+            btn.textContent = t('실패');
+            setTimeout(() => { btn.textContent = t('복사'); }, 1000);
+          }
+        });
+      });
+    }
+
+    function renderCafeChart(cafe, prevCafe, currentMonth, prevMonth) {
+      if(!document.getElementById('cafeAgeChart')) return;
+      if (typeof Chart === 'undefined') return;
+      Chart.defaults.font.family = "'Pretendard', sans-serif";
+      Chart.defaults.color = '#64748b';
+
+      if (cafeAgeChartInstance) cafeAgeChartInstance.destroy();
+      const ctx = document.getElementById('cafeAgeChart').getContext('2d');
+      
+      const curLabel = currentMonth 
+          ? (currentLang === 'en' ? `${currentMonth.split('.')[1]} (Selected)` : `${currentMonth.split('.')[1]}월 (선택)`) 
+          : t('이번 달');
+      const prevLabel = prevMonth 
+          ? (currentLang === 'en' ? `${prevMonth.split('.')[1]} (Prev)` : `${prevMonth.split('.')[1]}월 (전달)`) 
+          : t('이전 달');
+
+      cafeAgeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [t('10대'), t('20대'), t('30대'), t('40대 이상')],
+          datasets: [
+            {
+              label: prevLabel,
+              data: prevCafe ? [safeNumber(prevCafe.age10), safeNumber(prevCafe.age20), safeNumber(prevCafe.age30), safeNumber(prevCafe.age40)] : [0,0,0,0],
+              backgroundColor: '#cbd5e1',
+              borderRadius: 4,
+              barPercentage: 0.6
+            },
+            {
+              label: curLabel,
+              data: [safeNumber(cafe.age10), safeNumber(cafe.age20), safeNumber(cafe.age30), safeNumber(cafe.age40)],
+              backgroundColor: '#3b82f6',
+              borderRadius: 4,
+              barPercentage: 0.6
+            }
+          ]
+        },
+        options: { 
+          responsive: true, maintainAspectRatio: false, 
+          plugins: { legend: { display: true, position: 'top' } }, 
+          scales: { 
+            y: { beginAtZero: true, grid: { color: '#e2e8f0' } }, 
+            x: { grid: { display: false } } 
+          } 
+        }
+      });
+    }
+
+    function renderYTChart(yt, prevYt, currentMonth, prevMonth) {
+      if(!document.getElementById('ytAgeChart')) return;
+      if (typeof Chart === 'undefined') return;
+      
+      if (ytAgeChartInstance) ytAgeChartInstance.destroy();
+      
+      const parsePct = (str) => parseFloat(String(str).replace('%','')) || 0;
+      const curLabel = currentMonth 
+          ? (currentLang === 'en' ? `${currentMonth.split('.')[1]} (Selected)` : `${currentMonth.split('.')[1]}월 (선택)`) 
+          : t('이번 달');
+      const prevLabel = prevMonth 
+          ? (currentLang === 'en' ? `${prevMonth.split('.')[1]} (Prev)` : `${prevMonth.split('.')[1]}월 (전달)`) 
+          : t('이전 달');
+
+      const ctx = document.getElementById('ytAgeChart').getContext('2d');
+      ytAgeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [t('13-17세'), t('18-24세'), t('25-34세'), t('35-44세'), t('45-54세'), t('55-64세'), t('65세 이상')],
+          datasets: [
+            {
+              label: prevLabel,
+              data: prevYt ? [
+                parsePct(prevYt.age13), parsePct(prevYt.age18), parsePct(prevYt.age25), 
+                parsePct(prevYt.age35), parsePct(prevYt.age45), parsePct(prevYt.age55), parsePct(prevYt.age65)
+              ] : [0,0,0,0,0,0,0],
+              backgroundColor: '#fecaca',
+              borderRadius: 4, barPercentage: 0.6
+            },
+            {
+              label: curLabel,
+              data: [
+                parsePct(yt.age13), parsePct(yt.age18), parsePct(yt.age25), 
+                parsePct(yt.age35), parsePct(yt.age45), parsePct(yt.age55), parsePct(yt.age65)
+              ],
+              backgroundColor: '#ef4444',
+              borderRadius: 4, barPercentage: 0.6
+            }
+          ]
+        },
+        options: { 
+          responsive: true, maintainAspectRatio: false, 
+          plugins: { 
+            legend: { display: true, position: 'top' },
+            tooltip: { callbacks: { label: function(context) { return context.parsed.y + '%'; } } }
+          }, 
+          scales: { 
+            y: { beginAtZero: true, grid: { color: '#e2e8f0' }, ticks: { callback: function(v) { return v + '%'; } } }, 
+            x: { grid: { display: false } } 
+          } 
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', loadData);
+  </script>
+</body>
+</html>
+  
